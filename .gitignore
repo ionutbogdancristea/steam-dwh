@@ -1,0 +1,17 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Secrete
+.env
+
+# Airflow
+logs/
+
+# dbt
+target/
+dbt_packages/
+
+# Date locale
+data/
