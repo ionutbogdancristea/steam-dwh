@@ -1,0 +1,5 @@
+services:
+  extract:
+    build: .
+    volumes:
+      - ./src:/app/src

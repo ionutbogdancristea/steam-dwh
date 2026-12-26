@@ -74,11 +74,45 @@ Steam API -> Python -> Postgres raw (JSONB) -> dbt staging -> dbt marts
 
 | Componentă | Alegere |
 |---|---|
-| Extracție | Python 3.12, `requests` |
+| Extracție | Python 3.14, `requests` |
+| Biblioteci Python | uv, rulat în container |
 | Warehouse | Postgres |
 | Transformări | dbt |
 | Orchestrare | Airflow 3 |
 | Rulare | Docker Compose |
+
+## Mediu de lucru
+
+Totul rulează în containere. Pe calculator sunt necesare doar git, Docker (cu Compose) și `make`.
+
+### Imagini Docker
+
+| Imagine | La ce o folosim |
+|---|---|
+| `ghcr.io/astral-sh/uv:python3.14-bookworm-slim` | rulează uv din `makefile`; va fi și baza imaginii de extracție |
+
+Imaginea este publicată de Astral și conține uv și Python 3.14, peste Debian 12 (bookworm), în varianta redusă (slim). Imaginile pentru Postgres și Airflow se adaugă aici când le alegem.
+
+**De ce Python 3.14:** la verificarea din 2026-12-26, Airflow 3.4.1 nu suporta Python 3.15. Folosim aceeași versiune peste tot, pentru că Airflow va rula și codul de extracție.
+
+### Comenzi
+
+| Comandă | Ce face |
+|---|---|
+| `make` sau `make help` | afișează comenzile disponibile |
+| `make init` | creează `pyproject.toml`; se rulează o singură dată, la începutul proiectului |
+| `make add pkg=requests` | adaugă o bibliotecă în `pyproject.toml` și `uv.lock` |
+| `make build` | construiește imaginea (după ce există `Dockerfile` și `compose.yaml`) |
+| `make extract` | rulează extracția (după `make build`) |
+
+După `make add` este nevoie de `make build`, pentru că bibliotecile se instalează în imagine.
+
+### Documentație
+
+- [uv](https://docs.astral.sh/uv/): documentația oficială
+- [uv în Docker](https://docs.astral.sh/uv/guides/integration/docker/): imaginile disponibile și cum se folosesc
+- [Imaginea uv pe GitHub Container Registry](https://github.com/astral-sh/uv/pkgs/container/uv): sursa folosită de noi
+- [Imaginea uv pe Docker Hub](https://hub.docker.com/r/astral/uv): publicată tot de Astral
 
 ## Model de date (propunere)
 
