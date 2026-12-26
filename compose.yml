@@ -1,5 +1,5 @@
 services:
-  extract:
+  api-extract:
     build: .
     volumes:
       - ./src:/app/src

@@ -16,4 +16,4 @@ build:    ## Build the image
 	docker compose build
 
 run:  ## Run the application
-	docker compose run --rm extract
+	docker compose run --rm api-extract

@@ -103,7 +103,7 @@ Imaginea este publicată de Astral și conține uv și Python 3.14, peste Debian
 | `make init` | creează `pyproject.toml`; se rulează o singură dată, la începutul proiectului |
 | `make add pkg=requests` | adaugă o bibliotecă în `pyproject.toml` și `uv.lock` |
 | `make build` | construiește imaginea (după ce există `Dockerfile` și `compose.yaml`) |
-| `make extract` | rulează extracția (după `make build`) |
+| `make run` | rulează extracția (după `make build`) |
 
 După `make add` este nevoie de `make build`, pentru că bibliotecile se instalează în imagine.
 
