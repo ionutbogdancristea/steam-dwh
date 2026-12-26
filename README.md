@@ -8,11 +8,19 @@ Un mic data warehouse cu date publice de pe Steam: extracție în Python, stocar
 
 **Întrebarea principală:** cum influențează reducerile numărul de jucători și recenziile unui joc?
 
-Alte întrebări posibile:
+Concret:
 
-- Cât ține creșterea de jucători după ce se termină o reducere?
-- Ce jocuri urcă sau coboară cel mai mult în top 100?
-- Diferă jocurile gratuite de cele plătite ca evoluție a numărului de jucători?
+1. Câți jucători în plus are un joc în timpul unei reduceri, față de restul perioadei?
+2. Cât din creștere rămâne la 7 și la 14 zile după ce se termină reducerea?
+3. Vin mai multe recenzii în timpul reducerii, și sunt mai bune sau mai slabe?
+
+Începem cu întrebarea 1, dusă cap-coadă, apoi le adăugăm pe celelalte.
+
+**Ce nu putem spune din aceste date:**
+
+- că reducerea a *cauzat* creșterea: poate coincide cu sărbători sau update-uri
+- cum era înainte de reducerile deja începute la prima colectare
+- câte copii s-au vândut
 
 Proiectul e și un exercițiu practic de Airflow și dbt.
 
@@ -77,12 +85,17 @@ Steam API -> Python -> Postgres raw (JSONB) -> dbt staging -> dbt marts
 | Tabel | Un rând reprezintă |
 |---|---|
 | `fct_player_counts` | un joc, la o oră |
-| `fct_daily_prices` | un joc, într-o zi |
 | `fct_reviews` | un joc, într-o perioadă (de stabilit: zi sau lună) |
-| `dim_game` | un joc |
+| `dim_game` | un joc (doar ultima valoare, SCD1) |
+| `dim_game_price` | o versiune de preț a unui joc, cu `valid_from` și `valid_to` (SCD2) |
 | `dim_date` | o zi |
 
-În plus, un snapshot dbt (SCD2) păstrează istoricul schimbărilor de preț.
+`dim_game_price` vine dintr-un snapshot dbt: apare o versiune nouă când se schimbă `initial`, `final` sau `discount_percent`. Cu o colectare pe zi, data schimbării are o precizie de aproximativ o zi. Un snapshot șters nu se poate reface singur, deci răspunsurile zilnice rămân în `raw`.
+
+## Durată și stocare
+
+- Pipeline-ul rulează câteva săptămâni, nu la nesfârșit.
+- Datele colectate stau în Postgres, într-un volum Docker, cu backup local prin `pg_dump`. Nu intră în git.
 
 ## Pași
 
