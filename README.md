@@ -41,7 +41,7 @@ Toate endpointurile de mai jos au fost testate pe 2026-12-26 și merg fără che
 ### Ce știm despre răspunsuri
 
 - **Top 100:** `rollup_date` spune pentru ce zi e clasamentul. Pe 26 decembrie era 25 decembrie.
-- **Jucători online:** un singur joc per request. Pentru un `appid` inexistent răspunde cu HTTP 404 și `result: 42`. Nu include jucătorii care nu sunt conectați la Steam.
+- **Jucători online:** un singur joc per request. Pentru un `appid` inexistent răspunde cu HTTP 404 și `result: 42`. La fel și pentru unele jocuri reale: pe 26 decembrie, Deadlock (`1422450`) era pe locul 7 în top 100, dar nu avea număr de jucători. Păstrăm și acest răspuns în `raw`. Nu include jucătorii care nu sunt conectați la Steam.
 - **Prețuri:**
   - Merg mai multe jocuri într-un request; am testat cu 100.
   - Valorile sunt în cenți: `3899` înseamnă 38,99 €. Pentru `cc=ro` moneda este EUR.
@@ -71,6 +71,8 @@ Toate endpointurile de mai jos au fost testate pe 2026-12-26 și merg fără che
 Steam API -> Python -> Postgres raw (JSONB) -> dbt staging -> dbt marts
              \______________ orchestrat de Airflow ______________/
 ```
+
+**Abordare ELT:** fiecare răspuns se salvează în `raw` exact cum vine de la Steam, separat pe endpoint, împreună cu adresa, parametrii, codul HTTP și ora colectării. Alegerea câmpurilor, curățarea și combinarea datelor se fac doar în dbt.
 
 | Componentă | Alegere |
 |---|---|
