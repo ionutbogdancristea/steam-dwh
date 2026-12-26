@@ -2,4 +2,4 @@ services:
   api-extract:
     build: .
     volumes:
-      - ./src:/app/src
+      - ./src:/extract-app/src

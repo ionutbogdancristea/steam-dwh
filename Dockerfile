@@ -1,5 +1,5 @@
 FROM ghcr.io/astral-sh/uv:python3.14-bookworm-slim
-WORKDIR /app
+WORKDIR /extract-app
 ENV UV_PROJECT_ENVIRONMENT=/opt/venv \
     PATH="/opt/venv/bin:$PATH" \
     PYTHONDONTWRITEBYTECODE=1 \
