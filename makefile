@@ -1,7 +1,7 @@
 UV = docker run --rm -u "$$(id -u):$$(id -g)" -e UV_CACHE_DIR=/tmp/uv \
 	-v "$(CURDIR)":/app -w /app ghcr.io/astral-sh/uv:python3.14-bookworm-slim uv
 
-.PHONY: help init add build extract
+.PHONY: help init add build run
 
 help:     ## Show available commands
 	@grep -E '^[a-z]+:.*##' makefile
@@ -15,5 +15,5 @@ add:      ## Add a library: make add pkg=requests
 build:    ## Build the image
 	docker compose build
 
-extract:  ## Run the extraction
+run:  ## Run the application
 	docker compose run --rm extract
