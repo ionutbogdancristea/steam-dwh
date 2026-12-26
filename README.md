@@ -1,0 +1,100 @@
+# Steam DWH
+
+Un mic data warehouse cu date publice de pe Steam: extracție în Python, stocare în Postgres, transformări cu dbt, orchestrare cu Airflow, totul în Docker.
+
+> **Status:** la început. Documentul se schimbă pe parcurs, în funcție de ce date găsim.
+
+## Scop
+
+**Întrebarea principală:** cum influențează reducerile numărul de jucători și recenziile unui joc?
+
+Alte întrebări posibile:
+
+- Cât ține creșterea de jucători după ce se termină o reducere?
+- Ce jocuri urcă sau coboară cel mai mult în top 100?
+- Diferă jocurile gratuite de cele plătite ca evoluție a numărului de jucători?
+
+Proiectul e și un exercițiu practic de Airflow și dbt.
+
+## Surse de date
+
+Toate endpointurile de mai jos au fost testate pe 2026-12-26 și merg fără cheie API.
+
+| Date | Endpoint | Frecvență propusă | Istoric |
+|---|---|---|---|
+| Top 100 jocuri | `GET https://api.steampowered.com/ISteamChartsService/GetMostPlayedGames/v1/` | zilnic | nu |
+| Jucători online | `GET https://api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/?appid=730` | la oră | nu |
+| Prețuri | `GET https://store.steampowered.com/api/appdetails?appids=730,1245620&cc=ro&filters=price_overview` | zilnic | nu |
+| Detalii joc | `GET https://store.steampowered.com/api/appdetails?appids=1245620&cc=ro` | săptămânal | nu |
+| Recenzii agregate | `GET https://store.steampowered.com/appreviewhistogram/1245620?l=english` | zilnic | lunar, plus ultimele 30 de zile pe zi |
+
+„Nu” înseamnă că endpointul dă doar starea curentă: ce nu colectăm la timp se pierde.
+
+### Ce știm despre răspunsuri
+
+- **Top 100:** `rollup_date` spune pentru ce zi e clasamentul. Pe 26 decembrie era 25 decembrie.
+- **Jucători online:** un singur joc per request. Pentru un `appid` inexistent răspunde cu HTTP 404 și `result: 42`. Nu include jucătorii care nu sunt conectați la Steam.
+- **Prețuri:**
+  - Merg mai multe jocuri într-un request; am testat cu 100.
+  - Valorile sunt în cenți: `3899` înseamnă 38,99 €. Pentru `cc=ro` moneda este EUR.
+  - Când nu există preț, `data` este o listă goală `[]`, nu un obiect. Așa era la 36 din cele 100 de jocuri, de exemplu la CS2, care e gratuit.
+- **Detalii joc:** un singur joc per request. Cu mai multe `appids` și fără `filters=price_overview` răspunde cu HTTP 400.
+- **Recenzii:** `rollups` conține istoricul (lunar la jocurile testate), iar `recent` ultimele 30 de zile. Datele calendaristice sunt timestamp Unix.
+
+### Limite și riscuri
+
+- Steam Web API permite cel mult 100.000 de apeluri pe zi, conform termenilor de utilizare. Jucătorii online pentru 100 de jocuri, la oră, înseamnă 2.400 de apeluri pe zi.
+- Pentru endpointurile de pe `store.steampowered.com` nu am confirmat o limită. Facem pauze între requesturi și retry.
+- Pentru top 100, `appdetails` și `appreviewhistogram` nu am găsit documentație oficială Valve. Se pot schimba fără anunț, deci păstrăm răspunsul brut în `raw`.
+- Endpointul de recenzii individuale (`appreviews`) este documentat, dar la testele noastre a întors HTML în loc de JSON. Nu îl folosim deocamdată.
+
+### Documentație
+
+- [ISteamUserStats](https://partner.steamgames.com/doc/webapi/ISteamUserStats): documentația oficială pentru jucătorii online
+- [Steam Web API](https://steamcommunity.com/dev): pagina generală
+- [Termeni de utilizare](https://steamcommunity.com/dev/apiterms): de recitit înainte să publicăm date sau un dashboard
+- [Recenzii (`appreviews`)](https://partner.steamgames.com/doc/store/getreviews): documentația oficială
+- [Storefront API](https://wiki.teamfortress.com/wiki/User:RJackson/StorefrontAPI): documentație neoficială
+- [Steam Web API, listă de metode](https://steamapi.xpaw.me/): documentație neoficială
+
+## Arhitectură
+
+```text
+Steam API -> Python -> Postgres raw (JSONB) -> dbt staging -> dbt marts
+             \______________ orchestrat de Airflow ______________/
+```
+
+| Componentă | Alegere |
+|---|---|
+| Extracție | Python 3.12, `requests` |
+| Warehouse | Postgres |
+| Transformări | dbt |
+| Orchestrare | Airflow 3 |
+| Rulare | Docker Compose |
+
+## Model de date (propunere)
+
+| Tabel | Un rând reprezintă |
+|---|---|
+| `fct_player_counts` | un joc, la o oră |
+| `fct_daily_prices` | un joc, într-o zi |
+| `fct_reviews` | un joc, într-o perioadă (de stabilit: zi sau lună) |
+| `dim_game` | un joc |
+| `dim_date` | o zi |
+
+În plus, un snapshot dbt (SCD2) păstrează istoricul schimbărilor de preț.
+
+## Pași
+
+- [ ] 1. Script de extracție în Python
+- [ ] 2. Postgres în Docker și încărcare în `raw`
+- [ ] 3. Airflow și DAG-urile
+- [ ] 4. dbt: staging, marts, teste, snapshot
+- [ ] 5. dbt rulat din Airflow
+- [ ] 6. CI, dashboard și README final
+
+## De decis
+
+- Ce jocuri urmărim: top 100 din fiecare zi sau o listă care doar crește? Cu prima variantă, un joc ieșit din top rămâne cu goluri în date.
+- Unde rulează pipeline-ul: cât timp calculatorul e oprit, pierdem jucătorii online din orele respective.
+- Cum păstrăm recenziile: istoricul lunar și cel zilnic au granularități diferite.
